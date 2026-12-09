@@ -40,6 +40,10 @@
       <form id="inspForm" class="panel">
         <h2 id="formTitle"></h2>
         <div id="rows"></div>
+        <label class="field" style="margin-top:1rem">Photos (up to 10)
+          <input type="file" id="photos" accept="image/*" multiple>
+        </label>
+        <p id="photoCount" class="muted"></p>
         <label class="field" style="margin-top:1rem">Ideas to improve the landscape
           <textarea name="improvements" rows="3"></textarea>
         </label>
@@ -98,7 +102,7 @@
 
       async function loadRecent() {
         var r = await sb.from('inspections')
-          .select('id, inspected_at, results, properties(name)')
+          .select('id, inspected_at, results, photos, properties(name)')
           .order('inspected_at', { ascending: false })
           .limit(10);
         if (r.error) {
@@ -115,7 +119,8 @@
           return '<div class="row-card"><h3>' + esc(i.properties ? i.properties.name : 'Property') + '</h3>' +
             '<p class="muted">' + esc(P.fmtDate(i.inspected_at)) + '</p>' +
             (n ? '<span class="badge badge-attn">' + n + ' need attention</span>'
-               : '<span class="badge badge-good">All good</span>') + '</div>';
+               : '<span class="badge badge-good">All good</span>') +
+            (i.photos && i.photos.length ? ' <span class="muted">' + i.photos.length + ' photo' + (i.photos.length === 1 ? '' : 's') + '</span>' : '') + '</div>';
         }).join('');
       }
 
@@ -125,6 +130,7 @@
         clearMsg();
         $('formTitle').textContent = 'Inspection: ' + prop.name;
         $('inspForm').reset();
+        $('photoCount').textContent = '';
         $('inspForm').dataset.property = propertyId;
         $('rows').innerHTML = P.CHECKLIST.map(function (item) {
           var choices = Object.keys(P.STATUS).map(function (k) {
@@ -150,6 +156,7 @@
         if (id) startInspection(id);
       });
       $('cancel').addEventListener('click', closeForm);
+      P.bindPhotoInput($('photos'), $('photoCount'));
 
       $('inspForm').addEventListener('submit', async function (e) {
         e.preventDefault();
@@ -163,10 +170,25 @@
         });
         btn.disabled = true;
         btn.textContent = 'Saving...';
+        var files = Array.prototype.slice.call($('photos').files);
+        var paths = [];
+        if (files.length) {
+          btn.textContent = 'Uploading photos...';
+          try {
+            paths = await P.uploadPhotos(files, me.id);
+          } catch (err) {
+            btn.disabled = false;
+            btn.textContent = 'Save inspection';
+            show('error', err.message);
+            return;
+          }
+          btn.textContent = 'Saving...';
+        }
         var r = await sb.from('inspections').insert({
           property_id: form.dataset.property,
           inspector_id: me.id,
           results: results,
+          photos: paths,
           improvements: form.elements.improvements.value.trim(),
           notes: form.elements.notes.value.trim()
         });
@@ -174,6 +196,7 @@
         btn.textContent = 'Save inspection';
         if (r.error) {
           console.error(r.error);
+          await P.removePhotos(paths);
           show('error', 'Could not save the inspection: ' + r.error.message);
           return;
         }
