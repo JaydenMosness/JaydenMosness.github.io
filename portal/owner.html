@@ -60,6 +60,10 @@
           <select name="property" id="inspProp" required></select>
         </label>
         <div id="inspRows"></div>
+        <label class="field" style="margin-top:1rem">Photos (up to 10)
+          <input type="file" id="inspPhotos" accept="image/*" multiple>
+        </label>
+        <p id="inspPhotoCount" class="muted"></p>
         <label class="field" style="margin-top:1rem">Ideas to improve the landscape
           <textarea name="improvements" rows="3"></textarea>
         </label>
@@ -223,7 +227,7 @@
       // ---- Inspections ----
       async function loadInspections() {
         var r = await sb.from('inspections')
-          .select('id, inspected_at, results, notes, improvements, properties(name), profiles(full_name, email)')
+          .select('id, inspected_at, results, photos, notes, improvements, properties(name), profiles(full_name, email)')
           .order('inspected_at', { ascending: false })
           .limit(50);
         if (r.error) {
@@ -248,7 +252,9 @@
             (n ? '<span class="badge badge-attn">' + n + ' need attention</span>'
                : '<span class="badge badge-good">All good</span>') + '</summary>' + items +
             (i.improvements ? '<p><strong>Improvement ideas:</strong> ' + esc(i.improvements) + '</p>' : '') +
-            (i.notes ? '<p><strong>Notes:</strong> ' + esc(i.notes) + '</p>' : '') + '</details>';
+            (i.notes ? '<p><strong>Notes:</strong> ' + esc(i.notes) + '</p>' : '') +
+            (i.photos && i.photos.length ? '<div class="photos" data-paths="' + esc(JSON.stringify(i.photos)) + '"><p class="muted">Loading photos...</p></div>' : '') +
+            '</details>';
         }).join('');
       }
 
@@ -276,10 +282,25 @@
         });
         btn.disabled = true;
         btn.textContent = 'Saving...';
+        var files = Array.prototype.slice.call($('inspPhotos').files);
+        var paths = [];
+        if (files.length) {
+          btn.textContent = 'Uploading photos...';
+          try {
+            paths = await P.uploadPhotos(files, me.id);
+          } catch (err) {
+            btn.disabled = false;
+            btn.textContent = 'Save inspection';
+            show('error', err.message);
+            return;
+          }
+          btn.textContent = 'Saving...';
+        }
         var r = await sb.from('inspections').insert({
           property_id: form.elements.property.value,
           inspector_id: me.id,
           results: results,
+          photos: paths,
           improvements: form.elements.improvements.value.trim(),
           notes: form.elements.notes.value.trim()
         });
@@ -287,15 +308,29 @@
         btn.textContent = 'Save inspection';
         if (r.error) {
           console.error(r.error);
+          await P.removePhotos(paths);
           show('error', 'Could not save the inspection: ' + r.error.message);
           return;
         }
         var chosen = form.elements.property.value;
         form.reset();
         form.elements.property.value = chosen;
+        $('inspPhotoCount').textContent = '';
         show('ok', 'Inspection saved.');
         loadInspections();
       });
+
+      P.bindPhotoInput($('inspPhotos'), $('inspPhotoCount'));
+
+      // Load an inspection's photos the first time it is opened
+      $('inspList').addEventListener('toggle', function (e) {
+        var box = e.target && e.target.querySelector && e.target.querySelector('.photos');
+        if (!e.target.open || !box || box.getAttribute('data-loaded')) return;
+        box.setAttribute('data-loaded', '1');
+        var paths = [];
+        try { paths = JSON.parse(box.getAttribute('data-paths')); } catch (err) { console.error(err); }
+        P.renderPhotos(box, paths);
+      }, true);
 
       await loadTeam();
       loadProperties();
