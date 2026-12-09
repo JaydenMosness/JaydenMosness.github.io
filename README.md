@@ -10,13 +10,9 @@ Website for Noco Greenscapes, a commercial landscaping and snow removal company 
 - `image/Logo.png`: logo (also used as the browser tab icon)
 - `CNAME`: tells GitHub Pages to serve the site at nocogreenscapes.com
  
-## Before launch
+## Contact form
  
-Replace these placeholders in `index.html`:
- 
-- `[Phone Number]`
-- `[Email Address]`
-- `YOUR_FORM_ID` in the form action (create a free form at formspree.io, or use another form service)
+The bid request form posts to Formspree (form `xkjbgdyv`). Requests are emailed to the address on the Formspree account, and past submissions can be viewed by logging in at formspree.io.
  
 ## Planned: staff portal
  
