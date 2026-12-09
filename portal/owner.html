@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Owner Dashboard | Northern Colorado Greenscapes</title>
+  <link rel="icon" href="../image/Logo.png">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="portal.css">
+</head>
+<body class="portal">
+
+  <header class="portal-bar">
+    <div class="container">
+      <a class="brand" href="owner.html">
+        <img src="../image/Logo.png" alt="" height="40">
+        <span>Northern Colorado Greenscapes</span>
+      </a>
+      <div class="portal-user">
+        <span id="who"></span>
+        <button type="button" id="signout" class="btn btn-small btn-light">Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="portal-main container">
+    <h1>Owner Dashboard</h1>
+    <p id="msg" class="msg hidden" role="alert"></p>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab" role="tab" data-tab="properties" aria-selected="true">Properties</button>
+      <button type="button" class="tab" role="tab" data-tab="inspections" aria-selected="false">Inspections</button>
+      <button type="button" class="tab" role="tab" data-tab="team" aria-selected="false">Team</button>
+      <button type="button" class="tab" role="tab" data-tab="coming" aria-selected="false">Bids &amp; Contracts</button>
+    </div>
+
+    <section data-panel="properties">
+      <form id="propForm" class="panel">
+        <h2>Add a property</h2>
+        <label class="field">Property name
+          <input type="text" name="name" required>
+        </label>
+        <label class="field">Address
+          <input type="text" name="address">
+        </label>
+        <label class="field">Notes
+          <textarea name="notes" rows="3"></textarea>
+        </label>
+        <button type="submit" class="btn">Add property</button>
+      </form>
+      <h2>Properties</h2>
+      <div id="propList" class="list"><p class="muted">Loading...</p></div>
+    </section>
+
+    <section data-panel="inspections" class="hidden">
+      <h2>Inspections</h2>
+      <div id="inspList" class="list"><p class="muted">Loading...</p></div>
+    </section>
+
+    <section data-panel="team" class="hidden">
+      <div class="panel">
+        <h2>Adding an employee</h2>
+        <p>Create their login in your Supabase dashboard (Authentication, then Users, then Add user). They show up here automatically as an employee. Then open the Properties tab and tick the properties they should see.</p>
+      </div>
+      <h2>Team</h2>
+      <div id="teamList" class="list"><p class="muted">Loading...</p></div>
+    </section>
+
+    <section data-panel="coming" class="hidden">
+      <div class="panel">
+        <h2>Bids &amp; Contracts</h2>
+        <p class="muted">Coming in the next stage: build and track bids, and store signed contracts.</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="portal.js"></script>
+  <script>
+    (async function () {
+      var P = window.Portal, sb = P.sb, esc = P.esc;
+      var me = await P.requireRole('owner');
+      if (!me) return;
+
+      function $(id) { return document.getElementById(id); }
+      function show(kind, text) {
+        var m = $('msg');
+        m.textContent = text;
+        m.className = 'msg ' + (kind === 'ok' ? 'msg-ok' : 'msg-error');
+      }
+      function clearMsg() { $('msg').className = 'msg hidden'; }
+      function nameOf(person) { return person.full_name || person.email || 'Unnamed'; }
+
+      $('who').textContent = me.full_name || me.email || '';
+      $('signout').addEventListener('click', P.signOut);
+
+      // Tabs
+      var tabs = document.querySelectorAll('.tab');
+      function selectTab(name) {
+        tabs.forEach(function (t) {
+          t.setAttribute('aria-selected', String(t.getAttribute('data-tab') === name));
+        });
+        document.querySelectorAll('[data-panel]').forEach(function (p) {
+          p.classList.toggle('hidden', p.getAttribute('data-panel') !== name);
+        });
+      }
+      tabs.forEach(function (t) {
+        t.addEventListener('click', function () { selectTab(t.getAttribute('data-tab')); });
+      });
+
+      var employees = [];
+
+      // ---- Team ----
+      async function loadTeam() {
+        var r = await sb.from('profiles').select('id, full_name, email, role').order('email');
+        if (r.error) {
+          console.error(r.error);
+          $('teamList').innerHTML = '<p class="muted">Could not load the team.</p>';
+          return;
+        }
+        employees = r.data.filter(function (p) { return p.role === 'employee'; });
+        $('teamList').innerHTML = r.data.map(function (p) {
+          return '<div class="row-card"><h3>' + esc(p.email || '') + ' <span class="badge ' +
+            (p.role === 'owner' ? 'badge-good' : 'badge-na') + '">' + esc(p.role) + '</span></h3>' +
+            '<div class="team-row"><input type="text" placeholder="Full name" value="' + esc(p.full_name || '') +
+            '" data-name-for="' + esc(p.id) + '">' +
+            '<button type="button" class="btn btn-small btn-light" data-save-name="' + esc(p.id) + '">Save name</button></div></div>';
+        }).join('');
+      }
+
+      $('teamList').addEventListener('click', async function (e) {
+        var id = e.target && e.target.getAttribute && e.target.getAttribute('data-save-name');
+        if (!id) return;
+        var input = document.querySelector('[data-name-for="' + id + '"]');
+        clearMsg();
+        var r = await sb.from('profiles').update({ full_name: input.value.trim() }).eq('id', id);
+        if (r.error) { console.error(r.error); show('error', 'Could not save the name.'); return; }
+        show('ok', 'Name saved.');
+        await loadTeam();
+        loadProperties();
+        loadInspections();
+      });
+
+      // ---- Properties ----
+      async function loadProperties() {
+        var results = await Promise.all([
+          sb.from('properties').select('id, name, address, notes').order('name'),
+          sb.from('property_assignments').select('property_id, employee_id')
+        ]);
+        var pr = results[0], as = results[1];
+        if (pr.error || as.error) {
+          console.error(pr.error || as.error);
+          $('propList').innerHTML = '<p class="muted">Could not load properties.</p>';
+          return;
+        }
+        if (!pr.data.length) {
+          $('propList').innerHTML = '<p class="muted">No properties yet. Add your first one above.</p>';
+          return;
+        }
+        $('propList').innerHTML = pr.data.map(function (p) {
+          var boxes = employees.length ? employees.map(function (emp) {
+            var on = as.data.some(function (a) { return a.property_id === p.id && a.employee_id === emp.id; });
+            return '<label><input type="checkbox" data-prop="' + esc(p.id) + '" data-emp="' + esc(emp.id) + '"' +
+              (on ? ' checked' : '') + '> ' + esc(nameOf(emp)) + '</label>';
+          }).join('') : '<span class="muted">No employees yet.</span>';
+          return '<div class="row-card"><h3>' + esc(p.name) + '</h3>' +
+            (p.address ? '<p class="muted">' + esc(p.address) + '</p>' : '') +
+            (p.notes ? '<p>' + esc(p.notes) + '</p>' : '') +
+            '<strong>Assigned to</strong><div class="assign">' + boxes + '</div></div>';
+        }).join('');
+      }
+
+      $('propList').addEventListener('change', async function (e) {
+        var box = e.target;
+        var prop = box.getAttribute && box.getAttribute('data-prop');
+        var emp = box.getAttribute && box.getAttribute('data-emp');
+        if (!prop || !emp) return;
+        clearMsg();
+        var r = box.checked
+          ? await sb.from('property_assignments').insert({ property_id: prop, employee_id: emp })
+          : await sb.from('property_assignments').delete().match({ property_id: prop, employee_id: emp });
+        if (r.error) {
+          console.error(r.error);
+          box.checked = !box.checked;
+          show('error', 'Could not update the assignment.');
+        }
+      });
+
+      $('propForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var form = e.target;
+        clearMsg();
+        var r = await sb.from('properties').insert({
+          name: form.elements.name.value.trim(),
+          address: form.elements.address.value.trim(),
+          notes: form.elements.notes.value.trim()
+        });
+        if (r.error) { console.error(r.error); show('error', 'Could not add the property: ' + r.error.message); return; }
+        form.reset();
+        show('ok', 'Property added.');
+        loadProperties();
+      });
+
+      // ---- Inspections ----
+      async function loadInspections() {
+        var r = await sb.from('inspections')
+          .select('id, inspected_at, results, notes, improvements, properties(name), profiles(full_name, email)')
+          .order('inspected_at', { ascending: false })
+          .limit(50);
+        if (r.error) {
+          console.error(r.error);
+          $('inspList').innerHTML = '<p class="muted">Could not load inspections.</p>';
+          return;
+        }
+        if (!r.data.length) {
+          $('inspList').innerHTML = '<p class="muted">No inspections yet.</p>';
+          return;
+        }
+        $('inspList').innerHTML = r.data.map(function (i) {
+          var n = P.countAttention(i.results);
+          var who = i.profiles ? nameOf(i.profiles) : 'Unknown';
+          var items = P.CHECKLIST.map(function (item) {
+            var res = (i.results || {})[item.key] || {};
+            return '<p><strong>' + esc(item.label) + ':</strong> ' + P.badge(res.status) +
+              (res.note ? ' ' + esc(res.note) : '') + '</p>';
+          }).join('');
+          return '<details class="row-card"><summary>' + esc(i.properties ? i.properties.name : 'Property') +
+            ' <span class="muted">· ' + esc(P.fmtDate(i.inspected_at)) + ' · ' + esc(who) + '</span> ' +
+            (n ? '<span class="badge badge-attn">' + n + ' need attention</span>'
+               : '<span class="badge badge-good">All good</span>') + '</summary>' + items +
+            (i.improvements ? '<p><strong>Improvement ideas:</strong> ' + esc(i.improvements) + '</p>' : '') +
+            (i.notes ? '<p><strong>Notes:</strong> ' + esc(i.notes) + '</p>' : '') + '</details>';
+        }).join('');
+      }
+
+      await loadTeam();
+      loadProperties();
+      loadInspections();
+    })();
+  </script>
+</body>
+</html>
