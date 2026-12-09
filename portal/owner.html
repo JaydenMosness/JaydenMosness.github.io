@@ -105,29 +105,24 @@
 
       <form id="bidForm" class="panel hidden">
         <h2 id="bidFormTitle">New bid</h2>
-        <label class="field">Property (optional)
-          <select name="property" id="bidProp"></select>
-        </label>
         <label class="field">Client name
           <input type="text" name="client" required>
-        </label>
-        <label class="field">Client email or phone
-          <input type="text" name="contact">
         </label>
         <label class="field">Property address
           <input type="text" name="address">
         </label>
-        <label class="field">Bid title or season (for example, 2027 landscape maintenance)
-          <input type="text" name="bid_title">
-        </label>
-        <label class="field">Status
-          <select name="bid_status">
-            <option value="draft">Draft</option>
-            <option value="sent">Sent</option>
-            <option value="won">Won</option>
-            <option value="lost">Lost</option>
-          </select>
-        </label>
+        <details id="bidMore" class="row-card" style="margin-bottom:1rem">
+          <summary>More details (property, contact, title)</summary>
+          <label class="field">Property (optional)
+            <select name="property" id="bidProp"></select>
+          </label>
+          <label class="field">Client email or phone
+            <input type="text" name="contact">
+          </label>
+          <label class="field">Bid title or season (for example, 2027 landscape maintenance)
+            <input type="text" name="bid_title">
+          </label>
+        </details>
         <h3>Line items</h3>
         <p class="muted" style="margin-top:0">Each line is visits times price per visit. Use 1 visit for a one-time service. Optional lines are left out of the total.</p>
         <div id="bidItems"></div>
@@ -151,6 +146,14 @@
           </select>
         </label>
         <p id="bidPerPayment" class="muted"></p>
+        <label class="field" style="max-width:14rem">Status
+          <select name="bid_status">
+            <option value="draft">Draft</option>
+            <option value="sent">Sent</option>
+            <option value="won">Won</option>
+            <option value="lost">Lost</option>
+          </select>
+        </label>
         <div class="team-row">
           <button type="submit" class="btn" id="bidSave">Save bid</button>
           <button type="button" class="btn btn-light" id="bidCancel">Cancel</button>
@@ -470,14 +473,20 @@
 
       function addItemRow(item) {
         item = item || {};
+        var L = 'display:grid;gap:.2rem;font-size:.85rem;font-weight:600';
         $('bidItems').insertAdjacentHTML('beforeend',
-          '<div class="team-row item-row" style="margin-bottom:.5rem">' +
-          '<input type="text" class="it-desc" placeholder="Service (for example, Spring cleanup)" value="' + esc(item.description || '') + '">' +
-          '<input type="text" class="it-qty" inputmode="decimal" placeholder="Visits" aria-label="Visits" style="flex:0 0 5rem" value="' + esc(item.quantity == null ? 1 : item.quantity) + '">' +
-          '<input type="text" class="it-price" inputmode="decimal" placeholder="Price per visit" aria-label="Price per visit" style="flex:0 0 8.5rem" value="' + esc(item.unit_price == null ? '' : item.unit_price) + '">' +
-          '<label class="muted" style="display:inline-flex;align-items:center;gap:.3rem;font-weight:500"><input type="checkbox" class="it-opt"' + (item.optional ? ' checked' : '') + '> Optional</label>' +
-          '<span class="it-total muted" style="min-width:5.5rem;text-align:right"></span>' +
-          '<button type="button" class="btn btn-small btn-light it-del">Remove</button></div>');
+          '<div class="item-row" style="margin-bottom:1rem;padding-bottom:1rem;border-bottom:1px solid var(--line)">' +
+          '<label style="' + L + '">Service' +
+          '<input type="text" class="it-desc" placeholder="For example, Spring cleanup" value="' + esc(item.description || '') + '"></label>' +
+          '<div class="team-row" style="margin-top:.6rem;align-items:flex-end">' +
+          '<label style="' + L + ';flex:0 0 5rem">Visits' +
+          '<input type="text" class="it-qty" inputmode="decimal" style="width:100%;min-width:0" value="' + esc(item.quantity == null ? 1 : item.quantity) + '"></label>' +
+          '<label style="' + L + ';flex:0 0 8.5rem">Price per visit' +
+          '<input type="text" class="it-price" inputmode="decimal" placeholder="$" style="width:100%;min-width:0" value="' + esc(item.unit_price == null ? '' : item.unit_price) + '"></label>' +
+          '<label class="muted" style="display:inline-flex;align-items:center;gap:.35rem;font-weight:500;padding-bottom:.65rem">' +
+          '<input type="checkbox" class="it-opt"' + (item.optional ? ' checked' : '') + '> Optional</label>' +
+          '<span class="it-total muted" style="margin-left:auto;padding-bottom:.65rem"></span>' +
+          '<button type="button" class="btn btn-small btn-light it-del">Remove</button></div></div>');
         recalc();
       }
 
@@ -488,6 +497,7 @@
         $('bidFormTitle').textContent = bid ? 'Edit bid' : 'New bid';
         form.reset();
         $('bidItems').innerHTML = '';
+        $('bidMore').open = false;
         fillBidProps();
         if (bid) {
           form.elements.property.value = bid.property_id || '';
@@ -497,6 +507,7 @@
           form.elements.bid_title.value = bid.title || '';
           form.elements.bid_status.value = bid.status;
           form.elements.bid_payments.value = String(bid.payments || 1);
+          $('bidMore').open = !!(bid.property_id || bid.client_contact || bid.title);
           sortItems(bid.bid_items).forEach(function (it) { addItemRow(it); });
         }
         if (!$('bidItems').children.length) addItemRow();
