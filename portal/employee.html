@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>My Inspections | Northern Colorado Greenscapes</title>
+  <link rel="icon" href="../image/Logo.png">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="portal.css">
+</head>
+<body class="portal">
+
+  <header class="portal-bar">
+    <div class="container">
+      <a class="brand" href="employee.html">
+        <img src="../image/Logo.png" alt="" height="40">
+        <span>Northern Colorado Greenscapes</span>
+      </a>
+      <div class="portal-user">
+        <span id="who"></span>
+        <button type="button" id="signout" class="btn btn-small btn-light">Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="portal-main container">
+    <h1>My Inspections</h1>
+    <p id="msg" class="msg hidden" role="alert"></p>
+
+    <section id="listSection">
+      <h2>My properties</h2>
+      <div id="props" class="list"><p class="muted">Loading...</p></div>
+
+      <h2>Recent inspections</h2>
+      <div id="recent" class="list"><p class="muted">Loading...</p></div>
+    </section>
+
+    <section id="formSection" class="hidden">
+      <form id="inspForm" class="panel">
+        <h2 id="formTitle"></h2>
+        <div id="rows"></div>
+        <label class="field" style="margin-top:1rem">Ideas to improve the landscape
+          <textarea name="improvements" rows="3"></textarea>
+        </label>
+        <label class="field">Other notes
+          <textarea name="notes" rows="3"></textarea>
+        </label>
+        <div class="team-row">
+          <button type="submit" class="btn" id="save">Save inspection</button>
+          <button type="button" class="btn btn-light" id="cancel">Cancel</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="portal.js"></script>
+  <script>
+    (async function () {
+      var P = window.Portal, sb = P.sb, esc = P.esc;
+      var me = await P.requireRole('employee');
+      if (!me) return;
+
+      function $(id) { return document.getElementById(id); }
+      function show(kind, text) {
+        var m = $('msg');
+        m.textContent = text;
+        m.className = 'msg ' + (kind === 'ok' ? 'msg-ok' : 'msg-error');
+      }
+      function clearMsg() { $('msg').className = 'msg hidden'; }
+
+      $('who').textContent = me.full_name || me.email || '';
+      $('signout').addEventListener('click', P.signOut);
+
+      var properties = [];
+
+      async function loadProperties() {
+        var r = await sb.from('properties').select('id, name, address, notes').order('name');
+        if (r.error) {
+          console.error(r.error);
+          $('props').innerHTML = '<p class="muted">Could not load your properties.</p>';
+          return;
+        }
+        properties = r.data || [];
+        if (!properties.length) {
+          $('props').innerHTML = '<p class="muted">No properties are assigned to you yet.</p>';
+          return;
+        }
+        $('props').innerHTML = properties.map(function (p) {
+          return '<div class="row-card"><h3>' + esc(p.name) + '</h3>' +
+            (p.address ? '<p class="muted">' + esc(p.address) + '</p>' : '') +
+            (p.notes ? '<p>' + esc(p.notes) + '</p>' : '') +
+            '<button type="button" class="btn btn-small" data-start="' + esc(p.id) + '">Start inspection</button></div>';
+        }).join('');
+      }
+
+      async function loadRecent() {
+        var r = await sb.from('inspections')
+          .select('id, inspected_at, results, properties(name)')
+          .order('inspected_at', { ascending: false })
+          .limit(10);
+        if (r.error) {
+          console.error(r.error);
+          $('recent').innerHTML = '<p class="muted">Could not load recent inspections.</p>';
+          return;
+        }
+        if (!r.data.length) {
+          $('recent').innerHTML = '<p class="muted">No inspections yet.</p>';
+          return;
+        }
+        $('recent').innerHTML = r.data.map(function (i) {
+          var n = P.countAttention(i.results);
+          return '<div class="row-card"><h3>' + esc(i.properties ? i.properties.name : 'Property') + '</h3>' +
+            '<p class="muted">' + esc(P.fmtDate(i.inspected_at)) + '</p>' +
+            (n ? '<span class="badge badge-attn">' + n + ' need attention</span>'
+               : '<span class="badge badge-good">All good</span>') + '</div>';
+        }).join('');
+      }
+
+      function startInspection(propertyId) {
+        var prop = properties.filter(function (p) { return p.id === propertyId; })[0];
+        if (!prop) return;
+        clearMsg();
+        $('formTitle').textContent = 'Inspection: ' + prop.name;
+        $('inspForm').reset();
+        $('inspForm').dataset.property = propertyId;
+        $('rows').innerHTML = P.CHECKLIST.map(function (item) {
+          var choices = Object.keys(P.STATUS).map(function (k) {
+            return '<label><input type="radio" name="s_' + item.key + '" value="' + k + '" required> ' +
+              esc(P.STATUS[k]) + '</label>';
+          }).join('');
+          return '<div class="check-row"><strong>' + esc(item.label) + '</strong>' +
+            '<div class="choices">' + choices + '</div>' +
+            '<input type="text" name="n_' + item.key + '" placeholder="Notes (optional)"></div>';
+        }).join('');
+        $('listSection').classList.add('hidden');
+        $('formSection').classList.remove('hidden');
+        window.scrollTo(0, 0);
+      }
+
+      function closeForm() {
+        $('formSection').classList.add('hidden');
+        $('listSection').classList.remove('hidden');
+      }
+
+      $('props').addEventListener('click', function (e) {
+        var id = e.target && e.target.getAttribute && e.target.getAttribute('data-start');
+        if (id) startInspection(id);
+      });
+      $('cancel').addEventListener('click', closeForm);
+
+      $('inspForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var form = e.target, btn = $('save');
+        var results = {};
+        P.CHECKLIST.forEach(function (item) {
+          results[item.key] = {
+            status: form.elements['s_' + item.key].value,
+            note: form.elements['n_' + item.key].value.trim()
+          };
+        });
+        btn.disabled = true;
+        btn.textContent = 'Saving...';
+        var r = await sb.from('inspections').insert({
+          property_id: form.dataset.property,
+          inspector_id: me.id,
+          results: results,
+          improvements: form.elements.improvements.value.trim(),
+          notes: form.elements.notes.value.trim()
+        });
+        btn.disabled = false;
+        btn.textContent = 'Save inspection';
+        if (r.error) {
+          console.error(r.error);
+          show('error', 'Could not save the inspection: ' + r.error.message);
+          return;
+        }
+        closeForm();
+        show('ok', 'Inspection saved.');
+        loadRecent();
+      });
+
+      loadProperties();
+      loadRecent();
+    })();
+  </script>
+</body>
+</html>
