@@ -59,6 +59,9 @@
         <label class="field">Property
           <select name="property" id="inspProp" required></select>
         </label>
+        <label class="field">Inspection date and time
+          <input type="datetime-local" id="inspDate" name="inspected_at" required>
+        </label>
         <div id="inspRows"></div>
         <label class="field" style="margin-top:1rem">Photos (up to 10)
           <input type="file" id="inspPhotos" accept="image/*" multiple>
@@ -274,6 +277,8 @@
         var form = e.target, btn = $('inspSave');
         clearMsg();
         var results = {};
+        var when = new Date(form.elements.inspected_at.value);
+        if (isNaN(when.getTime())) { show('error', 'Please enter a valid inspection date and time.'); return; }
         P.CHECKLIST.forEach(function (item) {
           results[item.key] = {
             status: form.elements['s_' + item.key].value,
@@ -300,6 +305,7 @@
           property_id: form.elements.property.value,
           inspector_id: me.id,
           results: results,
+          inspected_at: when.toISOString(),
           photos: paths,
           improvements: form.elements.improvements.value.trim(),
           notes: form.elements.notes.value.trim()
@@ -316,11 +322,13 @@
         form.reset();
         form.elements.property.value = chosen;
         $('inspPhotoCount').textContent = '';
+        $('inspDate').value = P.nowLocal();
         show('ok', 'Inspection saved.');
         loadInspections();
       });
 
       P.bindPhotoInput($('inspPhotos'), $('inspPhotoCount'));
+      $('inspDate').value = P.nowLocal();
 
       // Load an inspection's photos the first time it is opened
       $('inspList').addEventListener('toggle', function (e) {
