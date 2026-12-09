@@ -4,11 +4,14 @@ Website for Northern Colorado Greenscapes LLC, a commercial landscaping and snow
 
 ## Files
 
-- `index.html`: the one-page public site (services, inspections, about, bid request form)
+- `index.html`: the home page (about the business, with paths to Commercial and Residential)
+- `commercial/index.html`: commercial services, inspections, and the bid request form
 - `styles.css`: all styling
-- `contactus.html`: redirect to sections of the home page so old links keep working
+- `contactus.html`: redirects old contact links to the home page contact section
 - `thanks.html`: thank-you page shown after a bid request is sent
-- `residential/index.html`: the residential section (lawn maintenance, seasonal cleanups, design and installation)
+- `residential/index.html`: residential services and the estimate request form
+- `portal/`: the staff portal (owner and employee logins, properties, inspections)
+- `supabase/`: database setup scripts for the portal
 - `image/Logo.png`: logo (also used as the browser tab icon)
 - `CNAME`: tells GitHub Pages to serve the site at nocogreenscapes.com
 
@@ -16,6 +19,6 @@ Website for Northern Colorado Greenscapes LLC, a commercial landscaping and snow
 
 The bid request form posts to Formspree (form `xkjbgdyv`). Requests are emailed to the address on the Formspree account, and past submissions can be viewed by logging in at formspree.io.
 
-## Planned: staff portal
+## Staff portal
 
-A private area for bids, contracts, and property inspection checklists. GitHub Pages only serves static files, so the portal will need its own backend and database hosted elsewhere. It is not part of this repo yet.
+A login-protected area at `/portal/` backed by Supabase. The owner manages properties, employee assignments, and inspections; employees see only the properties assigned to them. Bids and contracts are planned next.
