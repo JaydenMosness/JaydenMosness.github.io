@@ -1,6 +1,6 @@
-# nocogreenscapes.com
+nocogreenscapes.com
  
-Website for Noco Greenscapes, a commercial landscaping and snow removal company serving Northern Colorado. Hosted on GitHub Pages at nocogreenscapes.com (see `CNAME`).
+Website for Northern Colorado Greenscapes LLC, a commercial landscaping and snow removal company serving Northern Colorado. Hosted on GitHub Pages at nocogreenscapes.com (see `CNAME`).
  
 ## Files
  
