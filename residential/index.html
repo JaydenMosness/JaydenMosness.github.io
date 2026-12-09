@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Residential Landscaping | Northern Colorado Greenscapes</title>
+  <meta name="description" content="Lawn maintenance, seasonal cleanups, and landscape design and installation for homeowners across Northern Colorado. Request a free estimate today.">
+  <link rel="icon" href="../image/Logo.png">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top">
+        <img src="../image/Logo.png" alt="" height="40">
+        <span>Northern Colorado Greenscapes</span>
+      </a>
+      <nav aria-label="Main">
+        <ul class="nav">
+          <li><a href="#services">Services</a></li>
+          <li><a href="#how-it-works">How It Works</a></li>
+          <li><a href="#why-us">Why Us</a></li>
+          <li><a href="../index.html">Commercial</a></li>
+          <li><a href="#contact" class="btn btn-small">Request an Estimate</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+
+    <section class="hero">
+      <div class="container hero-inner">
+        <p class="eyebrow">Residential Landscaping</p>
+        <h1>A yard you're proud of, without the weekend work.</h1>
+        <p class="lead">Lawn care, seasonal cleanups, and landscape design for homeowners across Northern Colorado.</p>
+        <div class="hero-actions">
+          <a href="#contact" class="btn">Request a Free Estimate</a>
+          <a href="#services" class="btn btn-outline">See Our Services</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="services" class="section">
+      <div class="container">
+        <h2>Residential Services</h2>
+        <p class="section-intro">Everything your yard needs through the seasons, from one local team.</p>
+        <div class="grid grid-3">
+          <article class="card">
+            <h3>Lawn Maintenance</h3>
+            <p>Mowing, edging, trimming, and weed control on a schedule that fits your yard.</p>
+          </article>
+          <article class="card">
+            <h3>Seasonal Cleanups</h3>
+            <p>Spring and fall cleanups, mulching, and getting your beds ready for the season ahead.</p>
+          </article>
+          <article class="card">
+            <h3>Landscape Design &amp; Installation</h3>
+            <p>Plantings, rock and mulch beds, tree and shrub replacement, and refreshes that boost curb appeal.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="how-it-works" class="section section-alt">
+      <div class="container split">
+        <div>
+          <h2>How it works</h2>
+          <p>Getting started is simple. We keep the process clear so you always know what comes next.</p>
+        </div>
+        <ul class="checklist">
+          <li>Tell us about your yard and what you need</li>
+          <li>We visit your property and give you a written estimate</li>
+          <li>Once you approve, we get to work</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="why-us" class="section">
+      <div class="container">
+        <h2>Why homeowners choose us</h2>
+        <div class="grid grid-3">
+          <article class="card">
+            <h3>Locally owned</h3>
+            <p>Northern Colorado Greenscapes LLC is locally owned and operated, and we serve the neighborhoods we live in.</p>
+          </article>
+          <article class="card">
+            <h3>Clear estimates</h3>
+            <p>Written pricing and scope, so you know exactly what is included.</p>
+          </article>
+          <article class="card">
+            <h3>Dependable service</h3>
+            <p>Consistent crews, consistent schedules, and quick answers when you call.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="contact" class="section section-alt">
+      <div class="container split">
+        <div>
+          <h2>Request a free estimate</h2>
+          <p>Tell us about your property and we will follow up to schedule a visit.</p>
+          <p class="contact-details">
+            <strong>Phone:</strong> <a href="tel:+19706584955">(970) 658-4955</a><br>
+            <strong>Email:</strong> <a href="mailto:Jayden@nocogreenscapes.com">Jayden@nocogreenscapes.com</a><br>
+            <strong>Service area:</strong> Fort Collins, Loveland, Greeley, Windsor, Severance, and Eaton
+          </p>
+        </div>
+
+        <form class="form" action="https://formspree.io/f/xkjbgdyv" method="POST">
+          <input type="hidden" name="_subject" value="New residential request from nocogreenscapes.com">
+          <input type="hidden" name="request_type" value="Residential">
+          <input type="text" name="_gotcha" style="display:none" tabindex="-1" autocomplete="off">
+          <label>Name
+            <input type="text" name="name" required autocomplete="name">
+          </label>
+          <label>Email
+            <input type="email" name="email" required autocomplete="email">
+          </label>
+          <label>Phone
+            <input type="tel" name="phone" autocomplete="tel">
+          </label>
+          <label>Property address
+            <input type="text" name="address" autocomplete="street-address">
+          </label>
+          <label>Services needed
+            <select name="service">
+              <option>Lawn maintenance</option>
+              <option>Seasonal cleanup</option>
+              <option>Landscape design and installation</option>
+              <option>Other</option>
+            </select>
+          </label>
+          <label>Details
+            <textarea name="details" rows="4"></textarea>
+          </label>
+          <button type="submit" class="btn">Send Request</button>
+        </form>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>&copy; <span id="year"></span> Northern Colorado Greenscapes LLC. All rights reserved.</span>
+      <a href="../index.html">Commercial services</a>
+    </div>
+  </footer>
+
+  <script>
+    // Send the form without leaving the page, then show the thank-you page.
+    // If anything goes wrong, fall back to a normal form submission so no request is lost.
+    (function () {
+      var form = document.querySelector('form.form');
+      if (!form || !window.fetch || !window.FormData) return;
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var btn = form.querySelector('button[type="submit"]');
+        btn.disabled = true;
+        btn.textContent = 'Sending...';
+        fetch(form.action, {
+          method: 'POST',
+          body: new FormData(form),
+          headers: { 'Accept': 'application/json' }
+        }).then(function (res) {
+          if (res.ok) { window.location.href = '../thanks.html'; }
+          else { throw new Error('Form service error'); }
+        }).catch(function () {
+          form.submit();
+        });
+      });
+    })();
+  </script>
+  <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+</body>
+</html>
