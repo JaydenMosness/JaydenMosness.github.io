@@ -81,3 +81,7 @@ details.row-card[open] summary { margin-bottom: .8rem; }
 
 .team-row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
 .team-row input[type="text"] { flex: 1 1 200px; width: auto; }
+
+/* Inspection photos */
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: .5rem; margin: .5rem 0 1rem; }
+.photo-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); display: block; }
