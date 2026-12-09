@@ -1,0 +1,83 @@
+/* Extra styles for the staff portal. Loaded after ../styles.css */
+
+body.portal { background: var(--sand-50); min-height: 100vh; }
+
+.portal-bar { background: var(--white); border-bottom: 1px solid var(--line); }
+.portal-bar .container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: .8rem 0;
+}
+.portal-user { display: flex; align-items: center; gap: .8rem; color: var(--muted); font-size: .95rem; }
+.portal-main { padding: 2rem 0 4rem; }
+.narrow { max-width: 440px; margin: 3rem auto; }
+
+.hidden { display: none !important; }
+.muted { color: var(--muted); }
+
+/* Buttons */
+.btn-light { background: var(--white); color: var(--green-900) !important; border-color: var(--green-700); }
+.btn-light:hover { background: var(--sand-50); border-color: var(--green-900); }
+
+/* Tabs */
+.tabs { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1.2rem; }
+.tab {
+  font: inherit;
+  font-weight: 600;
+  padding: .5rem 1rem;
+  border: 1px solid var(--line);
+  background: var(--white);
+  color: var(--ink);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.tab[aria-selected="true"] { background: var(--green-700); border-color: var(--green-700); color: var(--white); }
+
+/* Messages */
+.msg { padding: .7rem 1rem; border-radius: 8px; margin: 0 0 1rem; }
+.msg-error { background: #fdecea; color: #8a1c14; border: 1px solid #f3c1bc; }
+.msg-ok { background: #e8f4ec; color: #1f4d2e; border: 1px solid #b9dcc4; }
+
+/* Cards and lists */
+.list { display: grid; gap: .8rem; margin-bottom: 1.5rem; }
+.row-card, .panel {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1rem 1.2rem;
+}
+.panel { margin-bottom: 1.2rem; }
+.row-card h3 { margin: 0 0 .2rem; }
+.row-card p { margin: 0 0 .5rem; }
+
+details.row-card summary { cursor: pointer; font-weight: 600; }
+details.row-card[open] summary { margin-bottom: .8rem; }
+
+/* Fields inside panels */
+.panel label.field { display: grid; gap: .3rem; font-weight: 600; font-size: .95rem; margin-bottom: 1rem; }
+.panel input[type="text"], .panel input[type="email"], .panel textarea, .panel select,
+.row-card input[type="text"] {
+  font: inherit;
+  padding: .6rem .7rem;
+  border: 1px solid #c4cac2;
+  border-radius: 8px;
+  background: var(--white);
+  width: 100%;
+}
+
+/* Inspection checklist */
+.check-row { display: grid; gap: .5rem; padding: .9rem 0; border-bottom: 1px solid var(--line); }
+.choices, .assign { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; }
+.choices label, .assign label { display: inline-flex; align-items: center; gap: .35rem; font-weight: 500; }
+
+/* Status badges */
+.badge { display: inline-block; padding: .1rem .6rem; border-radius: 999px; font-size: .8rem; font-weight: 700; }
+.badge-good { background: #e8f4ec; color: #1f4d2e; }
+.badge-attn { background: #fff3d6; color: #6b4a00; }
+.badge-na { background: #eceeea; color: #4a534d; }
+
+.team-row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.team-row input[type="text"] { flex: 1 1 200px; width: auto; }
