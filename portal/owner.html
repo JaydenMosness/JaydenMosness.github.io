@@ -54,6 +54,20 @@
     </section>
 
     <section data-panel="inspections" class="hidden">
+      <form id="newInsp" class="panel">
+        <h2>New inspection</h2>
+        <label class="field">Property
+          <select name="property" id="inspProp" required></select>
+        </label>
+        <div id="inspRows"></div>
+        <label class="field" style="margin-top:1rem">Ideas to improve the landscape
+          <textarea name="improvements" rows="3"></textarea>
+        </label>
+        <label class="field">Other notes
+          <textarea name="notes" rows="3"></textarea>
+        </label>
+        <button type="submit" class="btn" id="inspSave">Save inspection</button>
+      </form>
       <h2>Inspections</h2>
       <div id="inspList" class="list"><p class="muted">Loading...</p></div>
     </section>
@@ -155,6 +169,9 @@
           $('propList').innerHTML = '<p class="muted">Could not load properties.</p>';
           return;
         }
+        $('inspProp').innerHTML = pr.data.length
+          ? pr.data.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join('')
+          : '<option value="">Add a property first</option>';
         if (!pr.data.length) {
           $('propList').innerHTML = '<p class="muted">No properties yet. Add your first one above.</p>';
           return;
@@ -234,6 +251,51 @@
             (i.notes ? '<p><strong>Notes:</strong> ' + esc(i.notes) + '</p>' : '') + '</details>';
         }).join('');
       }
+
+      // ---- New inspection (owner) ----
+      $('inspRows').innerHTML = P.CHECKLIST.map(function (item) {
+        var choices = Object.keys(P.STATUS).map(function (k) {
+          return '<label><input type="radio" name="s_' + item.key + '" value="' + k + '" required> ' +
+            esc(P.STATUS[k]) + '</label>';
+        }).join('');
+        return '<div class="check-row"><strong>' + esc(item.label) + '</strong>' +
+          '<div class="choices">' + choices + '</div>' +
+          '<input type="text" name="n_' + item.key + '" placeholder="Notes (optional)"></div>';
+      }).join('');
+
+      $('newInsp').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var form = e.target, btn = $('inspSave');
+        clearMsg();
+        var results = {};
+        P.CHECKLIST.forEach(function (item) {
+          results[item.key] = {
+            status: form.elements['s_' + item.key].value,
+            note: form.elements['n_' + item.key].value.trim()
+          };
+        });
+        btn.disabled = true;
+        btn.textContent = 'Saving...';
+        var r = await sb.from('inspections').insert({
+          property_id: form.elements.property.value,
+          inspector_id: me.id,
+          results: results,
+          improvements: form.elements.improvements.value.trim(),
+          notes: form.elements.notes.value.trim()
+        });
+        btn.disabled = false;
+        btn.textContent = 'Save inspection';
+        if (r.error) {
+          console.error(r.error);
+          show('error', 'Could not save the inspection: ' + r.error.message);
+          return;
+        }
+        var chosen = form.elements.property.value;
+        form.reset();
+        form.elements.property.value = chosen;
+        show('ok', 'Inspection saved.');
+        loadInspections();
+      });
 
       await loadTeam();
       loadProperties();
