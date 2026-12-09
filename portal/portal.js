@@ -80,6 +80,13 @@
     window.location.href = 'index.html';
   }
 
+  // Current local date and time, formatted for a datetime-local field.
+  function nowLocal() {
+    var d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 16);
+  }
+
   // ---- Photos (private Supabase Storage bucket) ----
   var BUCKET = 'inspection-photos';
   var MAX_PHOTOS = 10;
@@ -164,6 +171,7 @@
     homeFor: homeFor,
     requireRole: requireRole,
     signOut: signOut,
+    nowLocal: nowLocal,
     uploadPhotos: uploadPhotos,
     removePhotos: removePhotos,
     renderPhotos: renderPhotos,
