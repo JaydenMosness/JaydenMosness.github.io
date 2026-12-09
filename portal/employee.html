@@ -39,6 +39,9 @@
     <section id="formSection" class="hidden">
       <form id="inspForm" class="panel">
         <h2 id="formTitle"></h2>
+        <label class="field">Inspection date and time
+          <input type="datetime-local" id="inspDate" name="inspected_at" required>
+        </label>
         <div id="rows"></div>
         <label class="field" style="margin-top:1rem">Photos (up to 10)
           <input type="file" id="photos" accept="image/*" multiple>
@@ -131,6 +134,7 @@
         $('formTitle').textContent = 'Inspection: ' + prop.name;
         $('inspForm').reset();
         $('photoCount').textContent = '';
+        $('inspDate').value = P.nowLocal();
         $('inspForm').dataset.property = propertyId;
         $('rows').innerHTML = P.CHECKLIST.map(function (item) {
           var choices = Object.keys(P.STATUS).map(function (k) {
@@ -162,6 +166,8 @@
         e.preventDefault();
         var form = e.target, btn = $('save');
         var results = {};
+        var when = new Date(form.elements.inspected_at.value);
+        if (isNaN(when.getTime())) { show('error', 'Please enter a valid inspection date and time.'); return; }
         P.CHECKLIST.forEach(function (item) {
           results[item.key] = {
             status: form.elements['s_' + item.key].value,
@@ -188,6 +194,7 @@
           property_id: form.dataset.property,
           inspector_id: me.id,
           results: results,
+          inspected_at: when.toISOString(),
           photos: paths,
           improvements: form.elements.improvements.value.trim(),
           notes: form.elements.notes.value.trim()
