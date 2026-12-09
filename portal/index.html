@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Staff Login | Northern Colorado Greenscapes</title>
+  <link rel="icon" href="../image/Logo.png">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="portal.css">
+</head>
+<body class="portal">
+
+  <main class="narrow container">
+    <form class="form" id="login">
+      <a class="brand" href="../index.html">
+        <img src="../image/Logo.png" alt="" height="40">
+        <span>Northern Colorado Greenscapes</span>
+      </a>
+      <h1 style="font-size:1.5rem;margin:0">Staff Login</h1>
+      <p id="msg" class="msg hidden" role="alert"></p>
+      <label>Email
+        <input type="email" id="email" name="email" required autocomplete="username">
+      </label>
+      <label>Password
+        <input type="password" id="password" name="password" required autocomplete="current-password">
+      </label>
+      <button type="submit" class="btn" id="go">Log In</button>
+      <p class="muted" style="margin:0;font-size:.9rem">Forgot your password? Contact the office to have it reset.</p>
+    </form>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="portal.js"></script>
+  <script>
+    (async function () {
+      var P = window.Portal;
+      var msg = document.getElementById('msg');
+      var btn = document.getElementById('go');
+
+      function showError(text) {
+        msg.textContent = text;
+        msg.className = 'msg msg-error';
+      }
+
+      // Already signed in? Go straight to the right page.
+      var existing = await P.getProfile();
+      if (existing) {
+        window.location.replace(P.homeFor(existing));
+        return;
+      }
+
+      document.getElementById('login').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        msg.className = 'msg hidden';
+        btn.disabled = true;
+        btn.textContent = 'Logging in...';
+
+        var r = await P.sb.auth.signInWithPassword({
+          email: document.getElementById('email').value.trim(),
+          password: document.getElementById('password').value
+        });
+
+        if (r.error) {
+          showError('Incorrect email or password.');
+          btn.disabled = false;
+          btn.textContent = 'Log In';
+          return;
+        }
+
+        var profile = await P.getProfile();
+        if (!profile) {
+          showError('Your account is not set up yet. Please contact the office.');
+          await P.sb.auth.signOut();
+          btn.disabled = false;
+          btn.textContent = 'Log In';
+          return;
+        }
+        window.location.href = P.homeFor(profile);
+      });
+    })();
+  </script>
+</body>
+</html>
