@@ -31,8 +31,9 @@
     <div class="tabs" role="tablist">
       <button type="button" class="tab" role="tab" data-tab="properties" aria-selected="true">Properties</button>
       <button type="button" class="tab" role="tab" data-tab="inspections" aria-selected="false">Inspections</button>
+      <button type="button" class="tab" role="tab" data-tab="bids" aria-selected="false">Bids</button>
       <button type="button" class="tab" role="tab" data-tab="team" aria-selected="false">Team</button>
-      <button type="button" class="tab" role="tab" data-tab="coming" aria-selected="false">Bids &amp; Contracts</button>
+      <button type="button" class="tab" role="tab" data-tab="coming" aria-selected="false">Contracts</button>
     </div>
 
     <section data-panel="properties">
@@ -88,10 +89,83 @@
       <div id="teamList" class="list"><p class="muted">Loading...</p></div>
     </section>
 
+    <section data-panel="bids" class="hidden">
+      <div class="team-row" style="margin-bottom:1rem">
+        <button type="button" class="btn" id="newBidBtn">New bid</button>
+        <label class="muted" style="display:inline-flex;align-items:center;gap:.5rem">Show
+          <select id="bidFilter" style="width:auto;padding:.4rem .6rem;border:1px solid #c4cac2;border-radius:8px;font:inherit">
+            <option value="">All bids</option>
+            <option value="draft">Draft</option>
+            <option value="sent">Sent</option>
+            <option value="won">Won</option>
+            <option value="lost">Lost</option>
+          </select>
+        </label>
+      </div>
+
+      <form id="bidForm" class="panel hidden">
+        <h2 id="bidFormTitle">New bid</h2>
+        <label class="field">Property (optional)
+          <select name="property" id="bidProp"></select>
+        </label>
+        <label class="field">Client name
+          <input type="text" name="client" required>
+        </label>
+        <label class="field">Client email or phone
+          <input type="text" name="contact">
+        </label>
+        <label class="field">Property address
+          <input type="text" name="address">
+        </label>
+        <label class="field">Bid title or season (for example, 2027 landscape maintenance)
+          <input type="text" name="bid_title">
+        </label>
+        <label class="field">Status
+          <select name="bid_status">
+            <option value="draft">Draft</option>
+            <option value="sent">Sent</option>
+            <option value="won">Won</option>
+            <option value="lost">Lost</option>
+          </select>
+        </label>
+        <h3>Line items</h3>
+        <p class="muted" style="margin-top:0">Each line is visits times price per visit. Use 1 visit for a one-time service. Optional lines are left out of the total.</p>
+        <div id="bidItems"></div>
+        <button type="button" class="btn btn-small btn-light" id="addItem">Add line item</button>
+        <p style="margin-top:1rem"><strong>Total: <span id="bidTotal">$0.00</span></strong></p>
+        <p id="bidOptionalLine" class="muted hidden">Optional items (not in the total): <span id="bidOptional">$0.00</span></p>
+        <label class="field" style="max-width:14rem">Number of payments
+          <select name="bid_payments" id="bidPayments">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+            <option value="7">7</option>
+            <option value="8">8</option>
+            <option value="9">9</option>
+            <option value="10">10</option>
+            <option value="11">11</option>
+            <option value="12">12</option>
+          </select>
+        </label>
+        <p id="bidPerPayment" class="muted"></p>
+        <div class="team-row">
+          <button type="submit" class="btn" id="bidSave">Save bid</button>
+          <button type="button" class="btn btn-light" id="bidCancel">Cancel</button>
+        </div>
+      </form>
+
+      <h2>Bids</h2>
+      <p id="bidSummary" class="muted"></p>
+      <div id="bidList" class="list"><p class="muted">Loading...</p></div>
+    </section>
+
     <section data-panel="coming" class="hidden">
       <div class="panel">
-        <h2>Bids &amp; Contracts</h2>
-        <p class="muted">Coming in the next stage: build and track bids, and store signed contracts.</p>
+        <h2>Contracts</h2>
+        <p class="muted">Coming next: store signed contracts for each property.</p>
       </div>
     </section>
   </main>
@@ -176,6 +250,8 @@
           $('propList').innerHTML = '<p class="muted">Could not load properties.</p>';
           return;
         }
+        propsCache = pr.data;
+        fillBidProps();
         $('inspProp').innerHTML = pr.data.length
           ? pr.data.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join('')
           : '<option value="">Add a property first</option>';
@@ -340,9 +416,247 @@
         P.renderPhotos(box, paths);
       }, true);
 
+      // ---- Bids (owner only) ----
+      var propsCache = [];
+      var bidsCache = [];
+      var editingBidId = null;
+      var money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+      var BID_STATUS = { draft: 'Draft', sent: 'Sent', won: 'Won', lost: 'Lost' };
+      var BID_BADGE = { draft: 'badge-na', sent: 'badge-attn', won: 'badge-good', lost: 'badge-na' };
+
+      function num(v) {
+        var n = parseFloat(String(v == null ? '' : v).replace(/[$,\s]/g, ''));
+        return isNaN(n) ? 0 : n;
+      }
+      function lineTotal(q, p) { return Math.round(num(q) * num(p) * 100) / 100; }
+      // Total of the lines that are NOT optional
+      function bidSum(items) {
+        var t = (items || []).reduce(function (s, it) { return it.optional ? s : s + lineTotal(it.quantity, it.unit_price); }, 0);
+        return Math.round(t * 100) / 100;
+      }
+      // Total of the optional lines
+      function bidOptional(items) {
+        var t = (items || []).reduce(function (s, it) { return it.optional ? s + lineTotal(it.quantity, it.unit_price) : s; }, 0);
+        return Math.round(t * 100) / 100;
+      }
+      function perPayment(total, n) { return Math.round(total / (n || 1) * 100) / 100; }
+      function sortItems(items) {
+        return (items || []).slice().sort(function (a, b) { return a.position - b.position; });
+      }
+
+      function fillBidProps() {
+        var sel = $('bidProp'), keep = sel.value;
+        sel.innerHTML = '<option value="">Not in my properties list</option>' + propsCache.map(function (p) {
+          return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>';
+        }).join('');
+        sel.value = keep;
+      }
+
+      function recalc() {
+        var total = 0, optional = 0;
+        document.querySelectorAll('#bidItems .item-row').forEach(function (row) {
+          var t = lineTotal(row.querySelector('.it-qty').value, row.querySelector('.it-price').value);
+          row.querySelector('.it-total').textContent = money.format(t);
+          if (row.querySelector('.it-opt').checked) optional += t; else total += t;
+        });
+        total = Math.round(total * 100) / 100;
+        optional = Math.round(optional * 100) / 100;
+        $('bidTotal').textContent = money.format(total);
+        $('bidOptional').textContent = money.format(optional);
+        $('bidOptionalLine').classList.toggle('hidden', optional === 0);
+        var n = parseInt($('bidPayments').value, 10) || 1;
+        $('bidPerPayment').textContent = n > 1 ? 'equals ' + money.format(perPayment(total, n)) + ' per payment.' : '';
+      }
+
+      function addItemRow(item) {
+        item = item || {};
+        $('bidItems').insertAdjacentHTML('beforeend',
+          '<div class="team-row item-row" style="margin-bottom:.5rem">' +
+          '<input type="text" class="it-desc" placeholder="Service (for example, Spring cleanup)" value="' + esc(item.description || '') + '">' +
+          '<input type="text" class="it-qty" inputmode="decimal" placeholder="Visits" aria-label="Visits" style="flex:0 0 5rem" value="' + esc(item.quantity == null ? 1 : item.quantity) + '">' +
+          '<input type="text" class="it-price" inputmode="decimal" placeholder="Price per visit" aria-label="Price per visit" style="flex:0 0 8.5rem" value="' + esc(item.unit_price == null ? '' : item.unit_price) + '">' +
+          '<label class="muted" style="display:inline-flex;align-items:center;gap:.3rem;font-weight:500"><input type="checkbox" class="it-opt"' + (item.optional ? ' checked' : '') + '> Optional</label>' +
+          '<span class="it-total muted" style="min-width:5.5rem;text-align:right"></span>' +
+          '<button type="button" class="btn btn-small btn-light it-del">Remove</button></div>');
+        recalc();
+      }
+
+      function openBidForm(bid) {
+        clearMsg();
+        var form = $('bidForm');
+        editingBidId = bid ? bid.id : null;
+        $('bidFormTitle').textContent = bid ? 'Edit bid' : 'New bid';
+        form.reset();
+        $('bidItems').innerHTML = '';
+        fillBidProps();
+        if (bid) {
+          form.elements.property.value = bid.property_id || '';
+          form.elements.client.value = bid.client_name || '';
+          form.elements.contact.value = bid.client_contact || '';
+          form.elements.address.value = bid.property_address || '';
+          form.elements.bid_title.value = bid.title || '';
+          form.elements.bid_status.value = bid.status;
+          form.elements.bid_payments.value = String(bid.payments || 1);
+          sortItems(bid.bid_items).forEach(function (it) { addItemRow(it); });
+        }
+        if (!$('bidItems').children.length) addItemRow();
+        form.classList.remove('hidden');
+        recalc();
+        form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      function closeBidForm() {
+        $('bidForm').classList.add('hidden');
+        editingBidId = null;
+      }
+
+      function renderBids() {
+        var f = $('bidFilter').value;
+        var list = bidsCache.filter(function (b) { return !f || b.status === f; });
+        var sum = list.reduce(function (s, b) { return s + bidSum(b.bid_items); }, 0);
+        $('bidSummary').textContent = list.length + (list.length === 1 ? ' bid' : ' bids') +
+          ' · ' + money.format(Math.round(sum * 100) / 100) + ' total';
+        if (!list.length) {
+          $('bidList').innerHTML = '<p class="muted">' + (bidsCache.length
+            ? 'No bids with this status.'
+            : 'No bids yet. Click New bid to create your first one.') + '</p>';
+          return;
+        }
+        $('bidList').innerHTML = list.map(function (b) {
+          var items = sortItems(b.bid_items).map(function (it) {
+            return '<p>' + esc(it.description) + (it.optional ? ' <span class="badge badge-na">Optional</span>' : '') +
+              ' <span class="muted">(' + esc(it.quantity) + (num(it.quantity) === 1 ? ' visit' : ' visits') + ' × ' +
+              money.format(num(it.unit_price)) + ')</span> <strong>' + money.format(lineTotal(it.quantity, it.unit_price)) + '</strong></p>';
+          }).join('');
+          var opts = Object.keys(BID_STATUS).map(function (k) {
+            return '<option value="' + k + '"' + (k === b.status ? ' selected' : '') + '>' + BID_STATUS[k] + '</option>';
+          }).join('');
+          var total = money.format(bidSum(b.bid_items));
+          var optTotal = bidOptional(b.bid_items);
+          var pays = b.payments || 1;
+          return '<details class="row-card"><summary>' + esc(b.title || 'Untitled bid') +
+            ' <span class="muted">· ' + esc(b.client_name) + ' · ' + total + '</span> ' +
+            '<span class="badge ' + BID_BADGE[b.status] + '">' + esc(BID_STATUS[b.status]) + '</span></summary>' +
+            (b.property_address ? '<p class="muted">' + esc(b.property_address) + '</p>' : '') +
+            (b.client_contact ? '<p class="muted">' + esc(b.client_contact) + '</p>' : '') +
+            items + '<p><strong>Total: ' + total + '</strong></p>' +
+            (optTotal ? '<p class="muted">Optional items (not in the total): ' + money.format(optTotal) + '</p>' : '') +
+            (pays > 1 ? '<p class="muted">' + pays + ' payments of ' + money.format(perPayment(bidSum(b.bid_items), pays)) + '</p>' : '') +
+            '<div class="team-row"><select data-status-for="' + esc(b.id) + '" aria-label="Status" style="width:auto;padding:.4rem .6rem;border:1px solid #c4cac2;border-radius:8px;font:inherit">' + opts + '</select>' +
+            '<button type="button" class="btn btn-small btn-light" data-edit="' + esc(b.id) + '">Edit</button>' +
+            '<button type="button" class="btn btn-small btn-light" data-del="' + esc(b.id) + '">Delete</button></div></details>';
+        }).join('');
+      }
+
+      async function loadBids() {
+        var r = await sb.from('bids')
+          .select('id, property_id, client_name, client_contact, property_address, title, status, created_at, payments, bid_items(id, description, quantity, unit_price, optional, position)')
+          .order('created_at', { ascending: false });
+        if (r.error) {
+          console.error(r.error);
+          $('bidList').innerHTML = '<p class="muted">Could not load bids. Has bids.sql been run in Supabase?</p>';
+          return;
+        }
+        bidsCache = r.data || [];
+        renderBids();
+      }
+
+      $('newBidBtn').addEventListener('click', function () { openBidForm(null); });
+      $('bidCancel').addEventListener('click', closeBidForm);
+      $('addItem').addEventListener('click', function () { addItemRow(); });
+      $('bidFilter').addEventListener('change', renderBids);
+      $('bidItems').addEventListener('input', recalc);
+      $('bidItems').addEventListener('change', recalc);
+      $('bidPayments').addEventListener('change', recalc);
+      $('bidItems').addEventListener('click', function (e) {
+        if (e.target && e.target.classList && e.target.classList.contains('it-del')) {
+          e.target.closest('.item-row').remove();
+          if (!$('bidItems').children.length) addItemRow();
+          recalc();
+        }
+      });
+
+      // Choosing a property fills in its address if the address is still empty
+      $('bidProp').addEventListener('change', function () {
+        var id = $('bidProp').value;
+        var p = propsCache.filter(function (x) { return x.id === id; })[0];
+        var addr = $('bidForm').elements.address;
+        if (p && p.address && !addr.value.trim()) addr.value = p.address;
+      });
+
+      $('bidForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var form = e.target, btn = $('bidSave');
+        clearMsg();
+        var items = [];
+        var bad = false;
+        document.querySelectorAll('#bidItems .item-row').forEach(function (row) {
+          var desc = row.querySelector('.it-desc').value.trim();
+          var q = num(row.querySelector('.it-qty').value);
+          var p = num(row.querySelector('.it-price').value);
+          if (!desc) return;
+          if (q < 0 || p < 0) bad = true;
+          items.push({ description: desc, quantity: q, unit_price: p, optional: row.querySelector('.it-opt').checked });
+        });
+        if (bad) { show('error', 'Quantities and prices cannot be negative.'); return; }
+        if (!items.length) { show('error', 'Add at least one line item with a description.'); return; }
+
+        btn.disabled = true;
+        btn.textContent = 'Saving...';
+        var r = await sb.rpc('save_bid', {
+          p_id: editingBidId,
+          p_property_id: form.elements.property.value || null,
+          p_client_name: form.elements.client.value.trim(),
+          p_client_contact: form.elements.contact.value.trim(),
+          p_property_address: form.elements.address.value.trim(),
+          p_title: form.elements.bid_title.value.trim(),
+          p_status: form.elements.bid_status.value,
+          p_payments: parseInt(form.elements.bid_payments.value, 10) || 1,
+          p_items: items
+        });
+        btn.disabled = false;
+        btn.textContent = 'Save bid';
+        if (r.error) {
+          console.error(r.error);
+          show('error', 'Could not save the bid: ' + r.error.message);
+          return;
+        }
+        closeBidForm();
+        show('ok', 'Bid saved.');
+        loadBids();
+      });
+
+      $('bidList').addEventListener('click', async function (e) {
+        var t = e.target;
+        if (!t || !t.getAttribute) return;
+        var editId = t.getAttribute('data-edit');
+        var delId = t.getAttribute('data-del');
+        if (editId) {
+          var bid = bidsCache.filter(function (b) { return b.id === editId; })[0];
+          if (bid) openBidForm(bid);
+        } else if (delId) {
+          if (!window.confirm('Delete this bid? This cannot be undone.')) return;
+          clearMsg();
+          var r = await sb.from('bids').delete().eq('id', delId);
+          if (r.error) { console.error(r.error); show('error', 'Could not delete the bid.'); return; }
+          show('ok', 'Bid deleted.');
+          loadBids();
+        }
+      });
+
+      $('bidList').addEventListener('change', async function (e) {
+        var id = e.target && e.target.getAttribute && e.target.getAttribute('data-status-for');
+        if (!id) return;
+        clearMsg();
+        var r = await sb.from('bids').update({ status: e.target.value }).eq('id', id);
+        if (r.error) { console.error(r.error); show('error', 'Could not change the status.'); }
+        loadBids();
+      });
+
       await loadTeam();
       loadProperties();
       loadInspections();
+      loadBids();
     })();
   </script>
 </body>
